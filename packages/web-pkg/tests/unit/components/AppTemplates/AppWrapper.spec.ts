@@ -25,6 +25,20 @@ const applicationId = 'text-editor'
 
 const selfLoadingApp = defineComponent({ props: {}, emits: ['update:resource'] })
 const wrapperLoadedApp = defineComponent({ props: { resource: { type: Object } } })
+const editorApp = defineComponent({
+  props: { currentContent: { type: String }, url: { type: String } },
+  emits: ['update:currentContent']
+})
+
+// AppWrapper is a <script setup> component, so its internal state is not part of the
+// instance type. These are the only internals the error logging tests reach for.
+type AppWrapperInternals = {
+  loadingError: Error
+  slotAttrs: {
+    'onUpdate:currentContent': (value: unknown) => void
+    onSave: () => Promise<void>
+  }
+}
 
 const fileContext = mock<FileContext>({
   fileName: 'file.txt',
@@ -76,12 +90,95 @@ describe('AppWrapper', () => {
       expect(wrapper.find(selectors.wrappedApp).exists()).toBeTruthy()
     })
   })
+
+  describe('error logging', () => {
+    let consoleErrorSpy: ReturnType<typeof vi.spyOn>
+
+    beforeEach(() => {
+      consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    })
+
+    afterEach(() => {
+      consoleErrorSpy.mockRestore()
+    })
+
+    it('logs a redacted message when loading the app resource fails', async () => {
+      const sensitiveError = Object.assign(new Error('leaked'), {
+        url: 'https://example.test/?token=secret'
+      })
+      const { wrapper, currentFileContext } = getWrapper({
+        wrappedComponent: wrapperLoadedApp,
+        getFileInfo: vi.fn().mockRejectedValue(sensitiveError)
+      })
+
+      currentFileContext.value = fileContext
+      await flushPromises()
+
+      expect((wrapper.vm as unknown as AppWrapperInternals).loadingError).toBe(sensitiveError)
+      expect(consoleErrorSpy).toHaveBeenCalledTimes(1)
+      expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to load app resource')
+      expect(consoleErrorSpy).not.toHaveBeenCalledWith(sensitiveError)
+    })
+
+    it('logs a redacted message when loading the app file fails', async () => {
+      const sensitiveError = Object.assign(new Error('leaked'), {
+        config: { url: 'https://example.test/?token=secret' }
+      })
+      const { currentFileContext } = getWrapper({
+        wrappedComponent: editorApp,
+        getFileContents: vi.fn().mockRejectedValue(sensitiveError)
+      })
+
+      currentFileContext.value = fileContext
+      await flushPromises()
+
+      expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to load app file')
+      expect(consoleErrorSpy).not.toHaveBeenCalledWith(sensitiveError)
+    })
+
+    it('logs a redacted message when saving the file fails', async () => {
+      const sensitiveError = {
+        statusCode: 500,
+        response: { status: 500, data: { token: 'secret' } }
+      }
+      const { wrapper, currentFileContext } = getWrapper({
+        wrappedComponent: editorApp,
+        getFileContents: vi
+          .fn()
+          .mockResolvedValue({ body: 'initial', headers: { 'OC-ETag': 'etag-1' } }),
+        putFileContents: vi.fn().mockRejectedValue(sensitiveError)
+      })
+
+      currentFileContext.value = fileContext
+      await flushPromises()
+
+      const { slotAttrs } = wrapper.vm as unknown as AppWrapperInternals
+      slotAttrs['onUpdate:currentContent']('changed')
+      await flushPromises()
+
+      await slotAttrs.onSave()
+      await flushPromises()
+
+      expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to save file')
+      expect(consoleErrorSpy).not.toHaveBeenCalledWith(sensitiveError)
+    })
+  })
 })
 
 function getWrapper({
-  wrappedComponent
+  wrappedComponent,
+  getFileInfo = vi
+    .fn()
+    .mockResolvedValue(
+      mock<Resource>({ id: 'file-id', name: 'file.txt', extension: 'txt', permissions: 'RDNVW' })
+    ),
+  getFileContents,
+  putFileContents
 }: {
   wrappedComponent: ReturnType<typeof defineComponent>
+  getFileInfo?: ReturnType<typeof useAppDefaults>['getFileInfo']
+  getFileContents?: ReturnType<typeof useAppDefaults>['getFileContents']
+  putFileContents?: ReturnType<typeof useAppDefaults>['putFileContents']
 }) {
   const mocks = defaultComponentMocks({
     currentRoute: mock<RouteLocation>({
@@ -93,13 +190,13 @@ function getWrapper({
   })
 
   const currentFileContext: Ref<FileContext> = ref(null)
-  const getFileInfo = vi
-    .fn()
-    .mockResolvedValue(
-      mock<Resource>({ id: 'file-id', name: 'file.txt', extension: 'txt', permissions: 'RDNVW' })
-    )
   vi.mocked(useAppDefaults).mockImplementation(() =>
-    useAppDefaultsMock({ currentFileContext, getFileInfo })
+    useAppDefaultsMock({
+      currentFileContext,
+      getFileInfo,
+      ...(getFileContents && { getFileContents }),
+      ...(putFileContents && { putFileContents })
+    })
   )
 
   return {

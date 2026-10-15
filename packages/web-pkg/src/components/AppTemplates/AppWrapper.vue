@@ -312,13 +312,13 @@ const loadResourceTask = useTask(function* (signal) {
     }
 
     if (e?.response?.status === 403 || e?.response?.status === 404) {
-      console.error(e)
+      console.error('Failed to load app resource')
       showNotFoundMessage.value = true
       loading.value = false
       return
     }
 
-    console.error(e)
+    console.error('Failed to load app resource')
     loadingError.value = e
     loading.value = false
   }
@@ -378,7 +378,7 @@ const loadFileTask = useTask(function* (signal) {
       })
     }
   } catch (e) {
-    console.error(e)
+    console.error('Failed to load app file')
     loadingError.value = e
   } finally {
     loading.value = false
@@ -432,7 +432,7 @@ watch(
 )
 
 const errorPopup = (error: HttpError) => {
-  console.error(error)
+  console.error('Failed to save file')
   showErrorMessage({
     title: $gettext('An error occurred'),
     desc: error.message,

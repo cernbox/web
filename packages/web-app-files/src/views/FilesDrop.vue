@@ -127,7 +127,11 @@ import { useService, UppyService } from '@ownclouders/web-pkg'
 import { AppLoadingSpinner, useAuthService } from '@ownclouders/web-pkg'
 import { HandleUpload } from '../HandleUpload'
 import { createFileRouteOptions } from '@ownclouders/web-pkg'
-import { PublicSpaceResource, SharePermissionBit } from '@ownclouders/web-client'
+import {
+  PublicSpaceResource,
+  SharePermissionBit,
+  getHttpErrorLogDetails
+} from '@ownclouders/web-client'
 import UploadInfo from '../../../web-runtime/src/components/UploadInfo.vue'
 
 const uppyService = useService<UppyService>('$uppyService')
@@ -284,7 +288,7 @@ const resolvePublicLink = async () => {
       if (error.statusCode === 401) {
         return authService.handleAuthError(unref(router.currentRoute))
       }
-      console.error('Failed to load public link')
+      console.error('Failed to load public link', getHttpErrorLogDetails(error))
       errorMessage.value = error
     })
     .finally(() => {

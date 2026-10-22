@@ -102,8 +102,8 @@ describe('AppWrapper', () => {
       consoleErrorSpy.mockRestore()
     })
 
-    it('logs a redacted message when loading the app resource fails', async () => {
-      const sensitiveError = Object.assign(new Error('leaked'), {
+    it('logs the message and status, not the error, when loading the app resource fails', async () => {
+      const sensitiveError = Object.assign(new Error('Service unavailable'), {
         url: 'https://example.test/?token=secret'
       })
       const { wrapper, currentFileContext } = getWrapper({
@@ -116,13 +116,17 @@ describe('AppWrapper', () => {
 
       expect((wrapper.vm as unknown as AppWrapperInternals).loadingError).toBe(sensitiveError)
       expect(consoleErrorSpy).toHaveBeenCalledTimes(1)
-      expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to load app resource')
+      expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to load app resource', {
+        message: 'Service unavailable'
+      })
       expect(consoleErrorSpy).not.toHaveBeenCalledWith(sensitiveError)
+      expect(JSON.stringify(consoleErrorSpy.mock.calls)).not.toContain('secret')
     })
 
-    it('logs a redacted message when loading the app file fails', async () => {
-      const sensitiveError = Object.assign(new Error('leaked'), {
-        config: { url: 'https://example.test/?token=secret' }
+    it('logs the message and status, not the error, when loading the app file fails', async () => {
+      const sensitiveError = Object.assign(new Error('Request failed with status code 403'), {
+        config: { headers: { Authorization: 'Bearer secret-token' } },
+        response: { status: 403, headers: { 'x-request-id': 'req-file' } }
       })
       const { currentFileContext } = getWrapper({
         wrappedComponent: editorApp,
@@ -132,11 +136,16 @@ describe('AppWrapper', () => {
       currentFileContext.value = fileContext
       await flushPromises()
 
-      expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to load app file')
+      expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to load app file', {
+        message: 'Request failed with status code 403',
+        statusCode: 403,
+        xReqId: 'req-file'
+      })
       expect(consoleErrorSpy).not.toHaveBeenCalledWith(sensitiveError)
+      expect(JSON.stringify(consoleErrorSpy.mock.calls)).not.toContain('secret')
     })
 
-    it('logs a redacted message when saving the file fails', async () => {
+    it('logs the message and status, not the error, when saving the file fails', async () => {
       const sensitiveError = {
         statusCode: 500,
         response: { status: 500, data: { token: 'secret' } }
@@ -159,8 +168,9 @@ describe('AppWrapper', () => {
       await slotAttrs.onSave()
       await flushPromises()
 
-      expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to save file')
+      expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to save file', { statusCode: 500 })
       expect(consoleErrorSpy).not.toHaveBeenCalledWith(sensitiveError)
+      expect(JSON.stringify(consoleErrorSpy.mock.calls)).not.toContain('secret')
     })
   })
 })

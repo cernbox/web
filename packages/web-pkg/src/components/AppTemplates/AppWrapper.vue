@@ -87,7 +87,7 @@ import {
   isShareSpaceResource
 } from '@ownclouders/web-client'
 import { DavPermission } from '@ownclouders/web-client/webdav'
-import { HttpError } from '@ownclouders/web-client'
+import { HttpError, getHttpErrorLogDetails } from '@ownclouders/web-client'
 import { dirname } from 'path'
 import { useFileActionsOpenWithApp } from '../../composables/actions/files/useFileActionsOpenWithApp'
 import { UnsavedChangesModal } from '../Modals'
@@ -312,13 +312,13 @@ const loadResourceTask = useTask(function* (signal) {
     }
 
     if (e?.response?.status === 403 || e?.response?.status === 404) {
-      console.error('Failed to load app resource')
+      console.error('Failed to load app resource', getHttpErrorLogDetails(e))
       showNotFoundMessage.value = true
       loading.value = false
       return
     }
 
-    console.error('Failed to load app resource')
+    console.error('Failed to load app resource', getHttpErrorLogDetails(e))
     loadingError.value = e
     loading.value = false
   }
@@ -378,7 +378,7 @@ const loadFileTask = useTask(function* (signal) {
       })
     }
   } catch (e) {
-    console.error('Failed to load app file')
+    console.error('Failed to load app file', getHttpErrorLogDetails(e))
     loadingError.value = e
   } finally {
     loading.value = false
@@ -432,7 +432,7 @@ watch(
 )
 
 const errorPopup = (error: HttpError) => {
-  console.error('Failed to save file')
+  console.error('Failed to save file', getHttpErrorLogDetails(error))
   showErrorMessage({
     title: $gettext('An error occurred'),
     desc: error.message,

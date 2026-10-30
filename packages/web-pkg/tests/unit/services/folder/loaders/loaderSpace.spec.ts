@@ -10,23 +10,17 @@ import {
 } from '@ownclouders/web-client'
 import { graph } from '@ownclouders/web-client/graph'
 import { DriveItem } from '@ownclouders/web-client/graph/generated'
-import { FolderLoaderSpace } from '../../../../src/services/folder/loaderSpace'
-import { TaskContext } from '../../../../src/services/folder'
-import emptyNameSharedWithMe from '../../../../../web-client/tests/unit/helpers/share/fixtures/received-webapp/empty-name.sharedWithMe.json'
-import positiveSharedWithMe from '../../../../../web-client/tests/unit/helpers/share/fixtures/received-webapp/positive.sharedWithMe.json'
-import resourceExpectations from '../../../../../web-client/tests/unit/helpers/share/fixtures/received-webapp/resource-expectations.json'
-import webdavOnlySharedWithMe from '../../../../../web-client/tests/unit/helpers/share/fixtures/received-webapp/webdav-only.sharedWithMe.json'
+import { FolderLoaderSpace, TaskContext } from '../../../../../src/services'
+import emptyNameSharedWithMe from '../../../../../../web-client/tests/unit/helpers/share/fixtures/received-webapp/empty-name.sharedWithMe.json'
+import positiveSharedWithMe from '../../../../../../web-client/tests/unit/helpers/share/fixtures/received-webapp/positive.sharedWithMe.json'
+import resourceExpectations from '../../../../../../web-client/tests/unit/helpers/share/fixtures/received-webapp/resource-expectations.json'
+import webdavOnlySharedWithMe from '../../../../../../web-client/tests/unit/helpers/share/fixtures/received-webapp/webdav-only.sharedWithMe.json'
 
-vi.mock('@ownclouders/web-pkg', async () => {
-  const actual =
-    await vi.importActual<typeof import('@ownclouders/web-pkg')>('@ownclouders/web-pkg')
-  return {
-    ...actual,
-    useFileRouteReplace: () => ({
-      replaceInvalidFileRoute: vi.fn()
-    })
-  }
-})
+vi.mock('../../../../../src/composables/router/useFileRouteReplace', () => ({
+  useFileRouteReplace: () => ({
+    replaceInvalidFileRoute: vi.fn()
+  })
+}))
 
 const serverUrl = resourceExpectations.inputs.serverUrl
 const folderSpec = resourceExpectations.inputs.currentFolder
@@ -42,6 +36,26 @@ describe('FolderLoaderSpace received webapp metadata', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+  })
+
+  it('does not call sharedWithMe for an internal share space alias', async () => {
+    const harness = createHarness()
+    const driveItem = driveItemFrom(positiveSharedWithMe)
+    const space = shareSpace(remoteId(driveItem), populatedMembers(), { ocm: false })
+    const stored = harness.remember(space)
+    harness.useListing(webdavListing())
+    harness.listSharedWithMe.mockResolvedValue([driveItem])
+
+    await harness.run(space)
+
+    expect(harness.listSharedWithMe).not.toHaveBeenCalled()
+    const published = harness.published()
+    expect(published.currentFolder.remoteItemId).toBe(space.id)
+    expect(published.resources[0].remoteItemId).toBe(space.id)
+    expect(published.currentFolder.ocmWebApp).toBeUndefined()
+    expect(published.resources[0].ocmWebApp).toBeUndefined()
+    expect(stored.ocmWebApp).toBeUndefined()
+    expect(stored.members?.['user-1']).toBeDefined()
   })
 
   it('keeps the root mapper and reads metadata once', async () => {
@@ -1066,11 +1080,14 @@ function createHarness() {
 
 function shareSpace(
   id: string,
-  members: SpaceResource['members'] = populatedMembers()
+  members: SpaceResource['members'] = populatedMembers(),
+  options: { ocm?: boolean } = { ocm: true }
 ): SpaceResource {
+  const driveAliasPrefix = options.ocm === false ? 'share' : 'ocm-share'
   return {
     id,
     driveType: 'share',
+    driveAlias: `${driveAliasPrefix}/shared-folder`,
     name: 'shared-folder',
     members,
     ocmWebApp: { appName: 'Stale' }
@@ -1094,7 +1111,8 @@ function webdavListing(): { resource: Resource; children: Resource[] } {
       fileId: folderSpec.fileId,
       path: folderSpec.path,
       type: folderSpec.type,
-      isFolder: folderSpec.isFolder
+      isFolder: folderSpec.isFolder,
+      spaceId: undefined
     },
     children: [
       {
@@ -1103,7 +1121,8 @@ function webdavListing(): { resource: Resource; children: Resource[] } {
         path: childSpec.path,
         name: childSpec.name,
         type: childSpec.type,
-        isFolder: childSpec.isFolder
+        isFolder: childSpec.isFolder,
+        spaceId: undefined
       }
     ]
   }
@@ -1255,6 +1274,11 @@ function expectAxiosError(error: unknown): AxiosError {
 
 function expectFixedConsoleError(message: string) {
   expect(console.error).toHaveBeenCalledTimes(1)
-  expect(console.error).toHaveBeenCalledWith(message)
+  const call = vi.mocked(console.error).mock.calls[0]
+  expect(call[0]).toBe(message)
+  if (call.length > 1) {
+    expect(call[1]).toEqual(expect.any(Object))
+  }
   expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(syntheticSessionToken)
+  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('Bearer secret-token')
 }

@@ -52,11 +52,12 @@ import {
   createLocationPublic,
   createLocationSpaces,
   isLocationPublicActive,
-  isLocationSpacesActive,
-  useRouter,
-  createFileRouteOptions
-} from '@ownclouders/web-pkg'
+  isLocationSpacesActive
+} from '../../router'
+
+import { useRouter } from '../../composables/router'
 import { SpaceResource } from '@ownclouders/web-client'
+import { createFileRouteOptions } from '../../helpers/router'
 
 interface Props {
   space?: SpaceResource

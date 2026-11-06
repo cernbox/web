@@ -1,45 +1,16 @@
 <template>
-  <div class="oc-flex oc-width-1-1">
-    <no-content-message
-      v-if="spaceNotFound"
-      id="files-space-not-found"
-      class="oc-width-1-1"
-      icon="layout-grid"
-    >
-      <template #message>
-        <span v-text="$gettext('Space not found')" />
-      </template>
-
-      <template #callToAction>
-        <oc-button
-          id="space-not-found-button-go-spaces"
-          type="router-link"
-          appearance="raw"
-          class="oc-mt-s"
-          :to="spacesRoute"
-        >
-          <span v-translate>Go to »Spaces Overview«</span>
-        </oc-button>
-      </template>
-    </no-content-message>
-
-    <app-loading-spinner v-else-if="areSpacesLoading" />
+  <div class="oc-width-1-1">
+    <not-found-message v-if="spaceNotFound" />
+    <app-loading-spinner v-else />
   </div>
 </template>
 
 <script lang="ts" setup>
 import { computed, unref, watchEffect } from 'vue'
-import {
-  NoContentMessage,
-  useRoute,
-  useRouter,
-  useSpacesLoading,
-  useSpacesStore
-} from '@ownclouders/web-pkg'
-import { AppLoadingSpinner } from '@ownclouders/web-pkg'
+import { useRoute, useRouter, useSpacesLoading, useSpacesStore } from '@ownclouders/web-pkg'
+import { AppLoadingSpinner, NotFoundMessage } from '@ownclouders/web-pkg'
 import { urlJoin } from '@ownclouders/web-client'
 import { createFileRouteOptions } from '@ownclouders/web-pkg'
-import { createLocationSpaces } from '@ownclouders/web-pkg'
 import { RouteLocationRaw } from 'vue-router'
 
 // 'personal/home' is used as personal drive alias from static contexts
@@ -58,8 +29,6 @@ const { areSpacesLoading } = useSpacesLoading()
 const personalSpace = computed(() => {
   return spacesStore.spaces.find((space) => space.driveType === 'personal')
 })
-
-const spacesRoute = computed(() => createLocationSpaces('files-spaces-projects'))
 
 const isPersonalAlias = computed(
   () =>

@@ -10,7 +10,7 @@ import {
 import { SpaceResource } from '@ownclouders/web-client'
 
 const selectors = Object.freeze({
-  spaceNotFound: '#files-space-not-found'
+  spaceNotFound: '#files-list-not-found-message'
 })
 
 const personalSpace = mock<SpaceResource>({

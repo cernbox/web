@@ -15,6 +15,7 @@
       @close="closeApp"
     />
     <loading-screen v-if="isLoading" />
+    <not-found-message v-else-if="showNotFoundMessage" />
     <error-screen v-else-if="loadingError" :message="loadingError.message" />
     <div
       v-else
@@ -38,6 +39,7 @@ import AppTopBar from '../AppTopBar.vue'
 import ErrorScreen from './PartialViews/ErrorScreen.vue'
 import LoadingScreen from './PartialViews/LoadingScreen.vue'
 import FileSideBar from '../SideBar/FileSideBar.vue'
+import NotFoundMessage from '../FilesList/NotFoundMessage.vue'
 import {
   UrlForResourceOptions,
   queryItemAsString,
@@ -149,6 +151,7 @@ const loadingError: Ref<Error> = ref()
 const isReadOnly = ref(false)
 const serverContent = ref()
 const currentContent = ref()
+const showNotFoundMessage = ref(false)
 
 const { actions: saveAsActions } = useFileActionsSaveAs({ content: currentContent })
 const { actions: exportAsPdfActions } = useFileActionsExportAsPdf({ content: currentContent })
@@ -308,20 +311,9 @@ const loadResourceTask = useTask(function* (signal) {
       return authService.handleAuthError(unref(router.currentRoute))
     }
 
-    if (e?.response?.status === 404) {
+    if (e?.response?.status === 403 || e?.response?.status === 404) {
       console.error(e)
-      loadingError.value = new Error(
-        $gettext('The resource could not be located, it may not exist anymore.')
-      )
-      loading.value = false
-      return
-    }
-
-    if (e?.response?.status === 403) {
-      console.error(e)
-      loadingError.value = new Error(
-        $gettext("You don't have permission to open this file.")
-      )
+      showNotFoundMessage.value = true
       loading.value = false
       return
     }

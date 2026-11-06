@@ -10,6 +10,7 @@
   "dependencies": {
     "@casl/ability": "6.8.1",
     "@casl/vue": "^2.2.6",
+    "@certible/use-matomo": "1.2.1",
     "@microsoft/fetch-event-source": "2.0.1",
     "@ownclouders/design-system": "workspace:^",
     "@ownclouders/web-client": "workspace:*",

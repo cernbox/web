@@ -213,6 +213,14 @@ export class AuthService implements AuthServiceInterface {
         return
       }
 
+      // A token saved by a previous session may be expired.
+      // In this case, drop it, so the auth guard sends the user to the login page
+      // to get a new token. If this one fails, it is a real login error (no loop).
+      const storedUser = await this.userManager.getUser()
+      if (storedUser?.expired) {
+        await this.userManager.removeUser()
+      }
+
       // relevant for page reload: token is already in userStore
       // no userLoaded event and no signInCallback gets triggered
       const accessToken = await this.userManager.getAccessToken()

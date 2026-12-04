@@ -1,5 +1,5 @@
 import { useFileActionsEmptyTrashBin } from '../../../../../src/composables/actions'
-import { useMessages, useModals } from '../../../../../src/composables/piniaStores'
+import { Modal, useMessages, useModals } from '../../../../../src/composables/piniaStores'
 import { mock } from 'vitest-mock-extended'
 import {
   getComposableWrapper,
@@ -43,6 +43,26 @@ describe('emptyTrashBin', () => {
           await unref(actions)[0].handler(mock<FileActionOptions>())
 
           expect(dispatchModal).toHaveBeenCalledTimes(1)
+        }
+      })
+    })
+    it('should only enable the confirm button when the space name is typed', () => {
+      getWrapper({
+        setup: ({ actions }, { space }) => {
+          const { dispatchModal, updateModal } = useModals()
+          vi.mocked(dispatchModal).mockReturnValue(mock<Modal>({ id: 'modal-id' }))
+          unref(actions)[0].handler({ space, resources: [] })
+
+          const { message, confirmDisabled, onInput } = vi.mocked(dispatchModal).mock.calls[0][0]
+          expect(message).toContain('cernbox')
+          expect(confirmDisabled).toBe(true)
+
+          onInput('cernbo', vi.fn())
+          expect(updateModal).toHaveBeenLastCalledWith('modal-id', 'confirmDisabled', true)
+          onInput('Cernbox', vi.fn())
+          expect(updateModal).toHaveBeenLastCalledWith('modal-id', 'confirmDisabled', true)
+          onInput('cernbox', vi.fn())
+          expect(updateModal).toHaveBeenLastCalledWith('modal-id', 'confirmDisabled', false)
         }
       })
     })
@@ -100,7 +120,7 @@ function getWrapper({
         name: invalidLocation ? 'files-spaces-generic' : 'files-trash-generic'
       })
     }),
-    space: mock<ProjectSpaceResource>({ driveType })
+    space: mock<ProjectSpaceResource>({ driveType, name: 'cernbox' })
   }
 
   if (resolveClearTrashBin) {

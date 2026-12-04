@@ -52,6 +52,7 @@ export class AuthService implements AuthServiceInterface {
   private accessTokenExpiryThreshold = 10
 
   public lowAssuranceError: boolean
+  public loginError: boolean
 
   public initialize(
     configStore: ConfigStore,
@@ -68,6 +69,7 @@ export class AuthService implements AuthServiceInterface {
     this.clientService = clientService
     this.router = router
     this.lowAssuranceError = false
+    this.loginError = false
     this.ability = ability
     this.language = language
     this.userStore = userStore
@@ -239,6 +241,14 @@ export class AuthService implements AuthServiceInterface {
         return
       }
 
+      // A token saved by a previous session may be expired.
+      // In this case, drop it, so the auth guard sends the user to the login page
+      // to get a new token. If this one fails, it is a real login error (no loop).
+      const storedUser = await this.userManager.getUser()
+      if (storedUser?.expired) {
+        await this.userManager.removeUser()
+      }
+
       // relevant for page reload: token is already in userStore
       // no userLoaded event and no signInCallback gets triggered
       const accessToken = await this.userManager.getAccessToken()
@@ -407,6 +417,7 @@ export class AuthService implements AuthServiceInterface {
     // than showing the "session expired" modal which implies a prior session.
     if (!this.authStore.userContextReady) {
       this.tokenTimerWorker?.resetTokenTimer()
+      this.loginError = true
       return this.router.push({ name: 'accessDenied', query: { reason: 'loginError' } })
     }
 

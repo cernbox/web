@@ -322,10 +322,7 @@ export function buildSpace(
       return getPermissionsForSpaceMember(this, user).includes(GraphSharePermission.updateDeleted)
     },
     canDeleteFromTrashBin: function ({ user }: { user?: User } = {}) {
-      // FIXME: server permissions are a mess currently: https://github.com/owncloud/ocis/issues/9862
-      return getPermissionsForSpaceMember(this, user).includes(
-        GraphSharePermission.deletePermissions
-      )
+      return getPermissionsForSpaceMember(this, user).includes(GraphSharePermission.deleteDeleted)
     },
     canListVersions: function ({ user }: { user?: User } = {}) {
       if (isPersonalSpaceResource(this) && this.isOwner(user)) {

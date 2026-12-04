@@ -400,6 +400,18 @@ describe('buildSpace', () => {
       }
     )
   })
+  describe('canDeleteFromTrashBin', () => {
+    it.each([
+      { permissions: [GraphSharePermission.deleteDeleted], expectedResult: true },
+      { permissions: [GraphSharePermission.deletePermissions], expectedResult: false },
+      { permissions: [], expectedResult: false }
+    ])('needs the permission to purge deleted items', ({ permissions, expectedResult }) => {
+      const space = getSpace({ role: undefined, permissions })
+      expect(space.canDeleteFromTrashBin({ user: mock<User>({ id, memberOf: [] }) })).toBe(
+        expectedResult
+      )
+    })
+  })
 })
 
 describe('buildEosExplorerSpace', () => {

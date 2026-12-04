@@ -152,6 +152,27 @@ describe('AuthService', () => {
 
       expect(mockUpdateContext).toHaveBeenCalledWith('access-token', true)
     })
+
+    it('removes an expired stored user instead of using its token', async () => {
+      const authService = new AuthService()
+      const removeUser = vi.fn()
+
+      Object.defineProperty(authService, 'userManager', {
+        value: mock<UserManager>({
+          getUser: vi.fn().mockResolvedValue({ expired: true }),
+          getAccessToken: vi.fn().mockResolvedValue(null),
+          removeUser,
+          updateContext: mockUpdateContext
+        })
+      })
+
+      initAuthService({ authService })
+
+      await authService.initializeContext(mock<RouteLocation>({}))
+
+      expect(removeUser).toHaveBeenCalled()
+      expect(mockUpdateContext).not.toHaveBeenCalled()
+    })
   })
 
   describe('signInCallbackForCOOPFallback', () => {
@@ -195,6 +216,7 @@ describe('AuthService', () => {
         name: 'accessDenied',
         query: { reason: 'loginError' }
       })
+      expect(authService.loginError).toBe(true)
     })
 
     it('shows session expired modal for mid-session failures', async () => {

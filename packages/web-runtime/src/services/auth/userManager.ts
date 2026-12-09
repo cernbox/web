@@ -201,6 +201,9 @@ export class UserManager extends OidcUserManager {
       if (e?.response?.status === 409) {
         throw new ErrorResponse({ error: 'low_assurance_level' } as any)
       }
+      if (e?.response?.status === 424) {
+        throw new ErrorResponse({ error: 'non_ready_account' } as any)
+      }
       throw e
     }
     const role = await this.fetchRole({ graphUser, roles })

@@ -26,7 +26,8 @@ const CommonSection = z.object({
     privacy: z.string(),
     accessibilityStatement: z.string().optional(),
     universalAccessEasyLanguage: z.string().optional(),
-    universalAccessSignLanguage: z.string().optional()
+    universalAccessSignLanguage: z.string().optional(),
+    usersPortal: z.string().optional()
   }),
   shareRoles: z.record(
     z.string(),

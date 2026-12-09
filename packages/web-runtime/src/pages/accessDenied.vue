@@ -7,13 +7,8 @@
       <div class="oc-login-card-body oc-width-medium">
         <h2 class="oc-login-card-title" v-text="cardTitle" />
         <p v-text="cardHint" />
-        <oc-button
-          v-if="accessDeniedHelpUrl"
-          type="a"
-          appearance="raw"
-          :href="accessDeniedHelpUrl"
-          target="_blank"
-          ><span v-text="$gettext('Read more')"
+        <oc-button v-if="helpUrl" type="a" appearance="raw" :href="helpUrl" target="_blank"
+          ><span v-text="helpLinkText"
         /></oc-button>
       </div>
       <div class="oc-login-card-footer oc-pt-rm">
@@ -68,16 +63,29 @@ export default defineComponent({
       () => queryItemAsString(unref(reasonQuery)) === 'lowAssuranceLevel'
     )
     const isLoginError = computed(() => queryItemAsString(unref(reasonQuery)) === 'loginError')
+    const isNonReadyAccountError = computed(
+      () => queryItemAsString(unref(reasonQuery)) === 'nonReadyAccount'
+    )
 
     const { $gettext } = useGettext()
 
-    const accessDeniedHelpUrl = computed(() => currentTheme.value.common.urls.accessDeniedHelp)
+    const helpUrl = computed(() =>
+      unref(isNonReadyAccountError)
+        ? currentTheme.value.common.urls.usersPortal
+        : currentTheme.value.common.urls.accessDeniedHelp
+    )
+    const helpLinkText = computed(() =>
+      unref(isNonReadyAccountError) ? $gettext('Go to Users Portal') : $gettext('Read more')
+    )
     const footerSlogan = computed(() => currentTheme.value.common.slogan)
     const logoImg = computed(() => currentTheme.value.logo.login)
 
     const cardTitle = computed(() => {
       if (unref(lowAssuranceLevelError)) {
         return $gettext('Cannot log in')
+      }
+      if (unref(isNonReadyAccountError)) {
+        return $gettext('Your account is still being set up')
       }
       if (unref(isLoginError)) {
         return $gettext('Error signing in')
@@ -88,6 +96,11 @@ export default defineComponent({
       if (unref(lowAssuranceLevelError)) {
         return $gettext(
           'Please login to a CERN account using the CERN credentials instead of a linked guest account.'
+        )
+      }
+      if (unref(isNonReadyAccountError)) {
+        return $gettext(
+          'This can take a while. You can check its status in the Users Portal. Please try logging in again later, or contact the Service Desk if the problem persists.'
         )
       }
       if (unref(isLoginError)) {
@@ -139,7 +152,8 @@ export default defineComponent({
       cardHint,
       footerSlogan,
       navigateToLoginText,
-      accessDeniedHelpUrl,
+      helpUrl,
+      helpLinkText,
       logoutButtonsAttrs,
       handleLogout,
       lowAssuranceLevelError

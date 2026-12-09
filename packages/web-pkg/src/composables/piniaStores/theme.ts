@@ -22,7 +22,8 @@ const CommonSection = z.object({
   urls: z.object({
     accessDeniedHelp: z.string(),
     imprint: z.string(),
-    privacy: z.string()
+    privacy: z.string(),
+    usersPortal: z.string().optional()
   }),
   shareRoles: z.record(
     z.string(),

@@ -21,7 +21,7 @@ export const useFileActionsEmptyTrashBin = () => {
   const router = useRouter()
   const { $gettext } = useGettext()
   const clientService = useClientService()
-  const { dispatchModal } = useModals()
+  const { dispatchModal, updateModal } = useModals()
   const resourcesStore = useResourcesStore()
 
   const emptyTrashBin = ({ space }: { space: SpaceResource }) => {
@@ -42,14 +42,20 @@ export const useFileActionsEmptyTrashBin = () => {
   }
 
   const handler = ({ space }: FileActionOptions) => {
-    dispatchModal({
+    // the confirm button stays disabled until the user types the exact space name
+    const modal = dispatchModal({
       variation: 'danger',
       title: $gettext('Empty trash bin'),
       confirmText: $gettext('Delete'),
       message: $gettext(
-        'Are you sure you want to permanently delete the listed items? You can’t undo this action.'
+        'Are you sure you want to permanently delete all items in the trash bin of "%{name}"? You can’t undo this action.',
+        { name: space.name },
+        true
       ),
-      hasInput: false,
+      hasInput: true,
+      inputLabel: $gettext('To confirm, type "%{name}"', { name: space.name }, true),
+      confirmDisabled: true,
+      onInput: (value) => updateModal(modal.id, 'confirmDisabled', value !== space.name),
       onConfirm: () => emptyTrashBin({ space })
     })
   }

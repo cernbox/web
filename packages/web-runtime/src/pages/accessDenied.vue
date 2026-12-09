@@ -69,10 +69,9 @@ export default defineComponent({
 
     const { $gettext } = useGettext()
 
-    const usersPortalUrl = 'https://users-portal.web.cern.ch/'
     const helpUrl = computed(() =>
       unref(isNonReadyAccountError)
-        ? usersPortalUrl
+        ? currentTheme.value.common.urls.usersPortal
         : currentTheme.value.common.urls.accessDeniedHelp
     )
     const helpLinkText = computed(() =>

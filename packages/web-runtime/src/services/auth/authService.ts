@@ -47,6 +47,7 @@ export class AuthService implements AuthServiceInterface {
 
   public lowAssuranceError: boolean
   public loginError: boolean
+  public nonReadyAccountError: boolean
 
   public initialize(
     configStore: ConfigStore,
@@ -64,6 +65,7 @@ export class AuthService implements AuthServiceInterface {
     this.router = router
     this.lowAssuranceError = false
     this.loginError = false
+    this.nonReadyAccountError = false
     this.ability = ability
     this.language = language
     this.userStore = userStore
@@ -173,6 +175,10 @@ export class AuthService implements AuthServiceInterface {
               this.lowAssuranceError = true
               return
             }
+            if (this.isNonReadyAccountError(e)) {
+              this.nonReadyAccountError = true
+              return
+            }
             console.error(e)
             await this.handleAuthError(unref(this.router.currentRoute))
           }
@@ -234,6 +240,10 @@ export class AuthService implements AuthServiceInterface {
         } catch (e) {
           if (this.isLowAssuranceLevelError(e)) {
             this.lowAssuranceError = true
+            return
+          }
+          if (this.isNonReadyAccountError(e)) {
+            this.nonReadyAccountError = true
             return
           }
           console.error(e)
@@ -299,6 +309,10 @@ export class AuthService implements AuthServiceInterface {
       if (this.isLowAssuranceLevelError(e)) {
         this.lowAssuranceError = true
         return this.router.push({ name: 'accessDenied', query: { reason: 'lowAssuranceLevel' } })
+      }
+      if (this.isNonReadyAccountError(e)) {
+        this.nonReadyAccountError = true
+        return this.router.push({ name: 'accessDenied', query: { reason: 'nonReadyAccount' } })
       }
       console.warn('error during authentication:', e)
       return this.handleAuthError(unref(this.router.currentRoute))
@@ -385,6 +399,10 @@ export class AuthService implements AuthServiceInterface {
 
   private isLowAssuranceLevelError(e: unknown): boolean {
     return e instanceof ErrorResponse && e.error === 'low_assurance_level'
+  }
+
+  private isNonReadyAccountError(e: unknown): boolean {
+    return e instanceof ErrorResponse && e.error === 'non_ready_account'
   }
 
   public async resolvePublicLink(

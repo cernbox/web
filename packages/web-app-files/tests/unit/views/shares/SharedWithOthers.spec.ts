@@ -1,20 +1,24 @@
 import SharedWithOthers from '../../../../src/views/shares/SharedWithOthers.vue'
 import { useResourcesViewDefaults } from '../../../../src/composables'
 import { useResourcesViewDefaultsMock } from '../../../../tests/mocks/useResourcesViewDefaultsMock'
-import { ref } from 'vue'
+import { Ref, ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { defaultStubs, RouteLocation } from '@ownclouders/web-test-helpers'
 import { mock, mockDeep } from 'vitest-mock-extended'
-import { IncomingShareResource } from '@ownclouders/web-client'
+import { IncomingShareResource, SpaceResource, UiError } from '@ownclouders/web-client'
 import { defaultPlugins, mount, defaultComponentMocks } from '@ownclouders/web-test-helpers'
 import { ShareTypes } from '@ownclouders/web-client'
 import { useSortMock } from '../../../mocks/useSortMock'
-import { ResourceTable } from '@ownclouders/web-pkg'
+import { ItemFilter, QueryValue, ResourceTable, useRouteQuery, useSort } from '@ownclouders/web-pkg'
+import { Task } from 'vue-concurrency'
 
-vi.mock('../../../../src/composables')
+vi.mock('../../../../src/composables', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  useResourcesViewDefaults: vi.fn()
+}))
 vi.mock('@ownclouders/web-pkg', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   useSort: vi.fn().mockImplementation(() => useSortMock()),
-  queryItemAsString: vi.fn(),
   useRouteQuery: vi.fn(),
   useFileActions: vi.fn()
 }))
@@ -69,23 +73,103 @@ describe('SharedWithOthers view', () => {
         expect(wrapper.find('.share-type-filter').exists()).toBeFalsy()
       })
     })
+    describe('space', () => {
+      const personalSpace = mock<SpaceResource>({
+        id: 'personal-id',
+        driveType: 'personal',
+        name: 'Personal',
+        isOwner: () => true
+      })
+      const projectSpace = mock<SpaceResource>({
+        id: 'project-id',
+        driveType: 'project',
+        name: 'Project',
+        canShare: () => true
+      })
+      const notManagedProjectSpace = mock<SpaceResource>({
+        id: 'not-managed-project-id',
+        driveType: 'project',
+        name: 'Not managed project',
+        canShare: () => false
+      })
+      const mountPoint = mock<SpaceResource>({ id: 'mountpoint-id', driveType: 'mountpoint' })
+
+      it('offers the personal space first, followed by the project spaces the user can share in', () => {
+        const { wrapper } = getMountedWrapper({
+          spaces: [projectSpace, mountPoint, personalSpace, notManagedProjectSpace]
+        })
+        const items = wrapper.findComponent<typeof ItemFilter>('.space-filter').props('items')
+        expect(items).toEqual([personalSpace, projectSpace])
+      })
+      it('preselects the personal space when no space is selected', () => {
+        const { routeQueries } = getMountedWrapper({ spaces: [personalSpace, projectSpace] })
+        expect(routeQueries.q_space.value).toEqual(personalSpace.id)
+      })
+      it('reloads the shares when the selected space changes', async () => {
+        const { routeQueries, loadResourcesTask } = getMountedWrapper({
+          spaces: [personalSpace, projectSpace],
+          query: { q_space: personalSpace.id }
+        })
+        await flushPromises()
+        expect(loadResourcesTask.perform).toHaveBeenCalledTimes(1)
+
+        routeQueries.q_space.value = projectSpace.id
+        await flushPromises()
+        expect(loadResourcesTask.perform).toHaveBeenCalledTimes(2)
+      })
+      it('shows a message for the selected space when it has no shares', () => {
+        const { wrapper } = getMountedWrapper({ query: { q_space: projectSpace.id } })
+        expect(wrapper.find('.no-content-message').text()).toContain(
+          'There are no shares in this space'
+        )
+      })
+      it('shows the not found message when the backend refuses the selected space', async () => {
+        const { wrapper } = getMountedWrapper({
+          query: { q_space: projectSpace.id },
+          loadError: new UiError()
+        })
+        await flushPromises()
+        expect(wrapper.find('.files-not-found').exists()).toBeTruthy()
+        expect(wrapper.find('.no-content-message').exists()).toBeFalsy()
+        expect(wrapper.find('resource-table-stub').exists()).toBeFalsy()
+      })
+    })
   })
 })
 
 function getMountedWrapper({
   mocks = {},
   files = [],
-  loading = false
+  loading = false,
+  spaces = [],
+  query = {},
+  loadError
 }: {
   mocks?: Record<string, unknown>
   files?: IncomingShareResource[]
   loading?: boolean
+  spaces?: SpaceResource[]
+  query?: Record<string, string>
+  loadError?: Error
 } = {}) {
+  const loadResourcesTask = mockDeep<Task<any, any>>({ isRunning: false })
+  if (loadError) {
+    loadResourcesTask.perform.mockRejectedValue(loadError)
+  } else {
+    loadResourcesTask.perform.mockResolvedValue(undefined)
+  }
   vi.mocked(useResourcesViewDefaults).mockImplementation(() =>
     useResourcesViewDefaultsMock({
-      paginatedResources: ref(files),
-      areResourcesLoading: ref(loading)
+      storeItems: ref(files),
+      areResourcesLoading: ref(loading),
+      loadResourcesTask
     })
+  )
+  vi.mocked(useSort).mockImplementation((options) => useSortMock({ items: ref(options.items) }))
+
+  const routeQueries: Record<string, Ref<QueryValue>> = {}
+  vi.mocked(useRouteQuery).mockImplementation(
+    (name) => (routeQueries[name] ??= ref<QueryValue>(query[name]))
   )
   const defaultMocks = {
     ...defaultComponentMocks({
@@ -96,9 +180,11 @@ function getMountedWrapper({
 
   return {
     mocks: defaultMocks,
+    routeQueries,
+    loadResourcesTask,
     wrapper: mount(SharedWithOthers, {
       global: {
-        plugins: [...defaultPlugins()],
+        plugins: [...defaultPlugins({ piniaOptions: { spacesState: { spaces } } })],
         mocks: defaultMocks,
         provide: defaultMocks,
         stubs: { ...defaultStubs, ItemFilter: true }

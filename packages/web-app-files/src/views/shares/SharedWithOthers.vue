@@ -18,6 +18,7 @@
             </div>
             <item-filter
               :allow-multiple="false"
+              :clearable="false"
               :filter-label="$gettext('Space')"
               :filterable-attributes="['name']"
               :items="spacesOptions"

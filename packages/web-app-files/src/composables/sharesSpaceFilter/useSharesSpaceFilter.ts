@@ -44,8 +44,12 @@ export const useSharesSpaceFilter = ({ loadResourcesTask }: SharesSpaceFilterOpt
 
   const pageQuery = useRouteQuery('page')
   watch(selectedSpaceQuery, (space) => {
-    pageQuery.value = '1'
     const spaceId = queryItemAsString(space)
+    if (!spaceId && spacesStore.personalSpace) {
+      selectedSpaceQuery.value = spacesStore.personalSpace.id
+      return
+    }
+    pageQuery.value = '1'
     if (spaceId !== loadedSpaceId) {
       loadShares(spaceId)
     }

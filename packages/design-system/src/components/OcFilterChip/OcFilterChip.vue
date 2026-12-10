@@ -6,7 +6,10 @@
     <oc-button
       :id="id"
       class="oc-filter-chip-button oc-pill"
-      :class="{ 'oc-filter-chip-button-selected': filterActive }"
+      :class="{
+        'oc-filter-chip-button-selected': filterActive,
+        'oc-filter-chip-button-unclearable': !clearable
+      }"
       appearance="raw"
       @click="isToggle ? $emit('toggleFilter') : false"
     >
@@ -21,7 +24,7 @@
         v-text="!!selectedItemNames.length ? selectedItemNames[0] : filterLabel"
       />
       <span v-if="selectedItemNames.length > 1" v-text="` +${selectedItemNames.length - 1}`" />
-      <oc-icon v-if="!filterActive && !isToggle" name="arrow-down-s" size="small" />
+      <oc-icon v-if="(!filterActive || !clearable) && !isToggle" name="arrow-down-s" size="small" />
     </oc-button>
     <oc-drop
       v-if="!isToggle"
@@ -37,7 +40,7 @@
       <slot />
     </oc-drop>
     <oc-button
-      v-if="filterActive"
+      v-if="filterActive && clearable"
       v-oc-tooltip="$gettext('Clear filter')"
       class="oc-filter-chip-clear oc-px-xs"
       appearance="raw"
@@ -106,6 +109,13 @@ export default defineComponent({
     closeOnClick: {
       type: Boolean,
       default: false
+    },
+    /**
+     * Whether the selection can be cleared. When `false`, the selection is required.
+     */
+    clearable: {
+      type: Boolean,
+      default: true
     }
   },
   emits: ['clearFilter', 'hideDrop', 'showDrop', 'toggleFilter'],
@@ -156,6 +166,11 @@ export default defineComponent({
     border-top-right-radius: 0px !important;
     border-bottom-right-radius: 0px !important;
     border: 0;
+  }
+  &-button-selected.oc-filter-chip-button-unclearable.oc-pill,
+  &-button-selected.oc-filter-chip-button-unclearable.oc-pill:hover {
+    border-top-right-radius: 99px !important;
+    border-bottom-right-radius: 99px !important;
   }
   &-clear,
   &-clear:hover {

@@ -4,6 +4,7 @@
       :filter-label="filterLabel"
       :selected-item-names="selectedItems.map((i) => i[displayNameAttribute])"
       :close-on-click="closeOnClick"
+      :clearable="clearable"
       @clear-filter="clearFilter"
       @show-drop="showDrop"
     >
@@ -120,6 +121,10 @@ export default defineComponent({
     closeOnClick: {
       type: Boolean,
       default: false
+    },
+    clearable: {
+      type: Boolean,
+      default: true
     }
   },
   emits: ['selectionChange'],
@@ -161,6 +166,9 @@ export default defineComponent({
 
     const toggleItemSelection = async (item: Item) => {
       if (isItemSelected(item)) {
+        if (!props.clearable && unref(selectedItems).length === 1) {
+          return
+        }
         selectedItems.value = unref(selectedItems).filter((s) => getId(s) !== getId(item))
       } else {
         if (!props.allowMultiple) {

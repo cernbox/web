@@ -8,36 +8,59 @@
       </app-bar>
       <app-loading-spinner v-if="areResourcesLoading" />
       <template v-else>
-        <div v-if="shareTypes.length > 1" class="oc-flex oc-m-m">
-          <div class="oc-mr-m oc-flex oc-flex-middle">
-            <oc-icon name="filter-2" class="oc-mr-xs" />
-            <span v-text="$gettext('Filter:')" />
+        <div
+          class="shared-with-others-filters oc-flex oc-flex-between oc-flex-wrap oc-flex-bottom oc-mx-m oc-mb-m"
+        >
+          <div class="oc-flex oc-flex-wrap">
+            <div class="oc-mr-m oc-flex oc-flex-middle">
+              <oc-icon name="filter-2" class="oc-mr-xs" />
+              <span v-text="$gettext('Filter:')" />
+            </div>
+            <item-filter
+              :allow-multiple="false"
+              :filter-label="$gettext('Space')"
+              :filterable-attributes="['name']"
+              :items="spacesOptions"
+              :option-filter-label="$gettext('Filter space')"
+              :show-option-filter="true"
+              id-attribute="id"
+              class="space-filter oc-ml-s"
+              display-name-attribute="name"
+              filter-name="space"
+            >
+              <template #item="{ item }">
+                <span class="oc-ml-s" v-text="item.name" />
+              </template>
+            </item-filter>
+            <item-filter
+              v-if="shareTypes.length > 1"
+              :allow-multiple="true"
+              :filter-label="$gettext('Share Type')"
+              :filterable-attributes="['label']"
+              :items="shareTypes"
+              :option-filter-label="$gettext('Filter share types')"
+              :show-option-filter="true"
+              id-attribute="key"
+              class="share-type-filter oc-mx-s"
+              display-name-attribute="label"
+              filter-name="shareType"
+            >
+              <template #item="{ item }">
+                <span class="oc-ml-s" v-text="item.label" />
+              </template>
+            </item-filter>
           </div>
-          <item-filter
-            :allow-multiple="true"
-            :filter-label="$gettext('Share Type')"
-            :filterable-attributes="['label']"
-            :items="shareTypes"
-            :option-filter-label="$gettext('Filter share types')"
-            :show-option-filter="true"
-            id-attribute="key"
-            class="share-type-filter oc-mx-s"
-            display-name-attribute="label"
-            filter-name="shareType"
-          >
-            <template #item="{ item }">
-              <span class="oc-ml-s" v-text="item.label" />
-            </template>
-          </item-filter>
         </div>
+        <not-found-message v-if="isSpaceRefused" class="files-not-found" />
         <no-content-message
-          v-if="isEmpty"
+          v-else-if="isEmpty"
           id="files-shared-with-others-empty"
           class="files-empty"
           icon="reply"
         >
           <template #message>
-            <span v-translate> You have not shared any resources with other people. </span>
+            <span v-if="isSpaceSelected" v-text="$gettext('There are no shares in this space')" />
+            <span v-else v-translate> You have not shared any resources with other people. </span>
           </template>
         </no-content-message>
         <resource-table
@@ -46,7 +69,7 @@
           :is-side-bar-open="isSideBarOpen"
           :fields-displayed="['name', 'sharedWith', 'sdate']"
           :are-paths-displayed="true"
-          :resources="filteredItems"
+          :resources="paginatedItems"
           :header-position="fileListHeaderY"
           :sort-by="sortBy"
           :sort-dir="sortDir"
@@ -84,23 +107,25 @@ import {
   useConfigStore,
   useFileActions,
   useLoadPreview,
+  usePagination,
   useResourcesStore,
-  useRouteQuery
+  useRouteQuery,
+  useSort
 } from '@ownclouders/web-pkg'
 import { ItemFilter } from '@ownclouders/web-pkg'
 import { uniq } from 'lodash-es'
 
 import { FileSideBar, ResourceTable } from '@ownclouders/web-pkg'
 import { AppLoadingSpinner } from '@ownclouders/web-pkg'
-import { NoContentMessage } from '@ownclouders/web-pkg'
+import { NoContentMessage, NotFoundMessage } from '@ownclouders/web-pkg'
 import { AppBar } from '@ownclouders/web-pkg'
 import ListInfo from '../../components/FilesList/ListInfo.vue'
 import { Pagination } from '@ownclouders/web-pkg'
 import { ContextActions } from '@ownclouders/web-pkg'
 import FilesViewWrapper from '../../components/FilesViewWrapper.vue'
 
-import { useResourcesViewDefaults } from '../../composables'
-import { defineComponent, computed, unref } from 'vue'
+import { useResourcesViewDefaults, useSharesSpaceFilter } from '../../composables'
+import { defineComponent, computed, unref, watch } from 'vue'
 import { useGroupingSettings } from '@ownclouders/web-pkg'
 import { useGetMatchingSpace } from '@ownclouders/web-pkg'
 import SharesNavigation from '../../components/AppBar/SharesNavigation.vue'
@@ -117,6 +142,7 @@ export default defineComponent({
     ResourceTable,
     AppLoadingSpinner,
     NoContentMessage,
+    NotFoundMessage,
     ListInfo,
     Pagination,
     ContextActions,
@@ -134,18 +160,12 @@ export default defineComponent({
     const resourcesStore = useResourcesStore()
 
     const resourcesViewDefaults = useResourcesViewDefaults<OutgoingShareResource, any, any[]>()
-    const {
-      sortBy,
-      sortDir,
-      loadResourcesTask,
-      selectedResourcesIds,
-      paginatedResources,
-      viewMode
-    } = resourcesViewDefaults
+    const { storeItems, sortFields, loadResourcesTask, selectedResourcesIds, viewMode } =
+      resourcesViewDefaults
     const { loadPreview } = useLoadPreview(viewMode)
 
     const shareTypes = computed(() => {
-      const uniqueShareTypes = uniq(unref(paginatedResources).flatMap((i) => i.shareTypes))
+      const uniqueShareTypes = uniq(unref(storeItems).flatMap((i) => i.shareTypes))
 
       const ocmAvailable = appsStore.appIds.includes('open-cloud-mesh')
       if (ocmAvailable && !uniqueShareTypes.includes(ShareTypes.remote.value)) {
@@ -160,17 +180,50 @@ export default defineComponent({
         }
       })
     })
+    const {
+      spacesOptions,
+      isSpaceSelected,
+      isSpaceRefused,
+      initialSpaceId,
+      loadShares,
+      reloadShares
+    } = useSharesSpaceFilter({ loadResourcesTask })
+
     const selectedShareTypesQuery = useRouteQuery('q_shareType')
+
     const filteredItems = computed(() => {
       const selectedShareTypes = queryItemAsString(unref(selectedShareTypesQuery))?.split('+')
       if (!selectedShareTypes || selectedShareTypes.length === 0) {
-        return unref(paginatedResources)
+        return unref(storeItems)
       }
-      return unref(paginatedResources).filter((item) => {
+      return unref(storeItems).filter((item) => {
         return ShareTypes.getByKeys(selectedShareTypes)
           .map(({ value }) => value)
           .some((t) => item.shareTypes.includes(t))
       })
+    })
+
+    const {
+      sortBy,
+      sortDir,
+      items: sortedItems,
+      handleSort
+    } = useSort({
+      items: filteredItems,
+      fields: sortFields
+    })
+
+    const {
+      items: paginatedItems,
+      total: paginationPages,
+      page: paginationPage
+    } = usePagination({ items: sortedItems, perPageStoragePrefix: 'files' })
+
+    const pageQuery = useRouteQuery('page')
+    watch(selectedShareTypesQuery, () => {
+      if (unref(paginationPage) > unref(paginationPages)) {
+        pageQuery.value = '1'
+      }
     })
 
     resourcesStore.$onAction((action) => {
@@ -181,14 +234,14 @@ export default defineComponent({
       if (selectedResourcesIds.value.length !== 1) return
       const id = selectedResourcesIds.value[0]
 
-      const match = unref(paginatedResources).find((r) => {
+      const match = unref(storeItems).find((r) => {
         return r.id === id
       })
       if (!match) return
 
-      loadResourcesTask.perform()
+      reloadShares()
 
-      const matchedNewResource = unref(paginatedResources).find((r) => r.fileId === match.fileId)
+      const matchedNewResource = unref(storeItems).find((r) => r.fileId === match.fileId)
       if (!matchedNewResource) return
 
       selectedResourcesIds.value = [matchedNewResource.id]
@@ -204,6 +257,18 @@ export default defineComponent({
       shareTypes,
       getMatchingSpace,
       loadPreview,
+      spacesOptions,
+      isSpaceSelected,
+      isSpaceRefused,
+      initialSpaceId,
+      loadShares,
+      sortBy,
+      sortDir,
+      handleSort,
+      sortedItems,
+      paginatedItems,
+      paginationPages,
+      paginationPage,
 
       // CERN
       ...useGroupingSettings({ sortBy, sortDir })
@@ -217,8 +282,8 @@ export default defineComponent({
   },
 
   async created() {
-    await this.loadResourcesTask.perform()
-    this.scrollToResourceFromRoute(this.filteredItems, 'files-app-bar')
+    await this.loadShares(this.initialSpaceId)
+    this.scrollToResourceFromRoute(this.sortedItems, 'files-app-bar')
   }
 })
 </script>

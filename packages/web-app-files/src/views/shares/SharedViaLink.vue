@@ -8,14 +8,42 @@
       </app-bar>
       <app-loading-spinner v-if="areResourcesLoading" />
       <template v-else>
+        <div
+          class="shared-via-link-filters oc-flex oc-flex-between oc-flex-wrap oc-flex-bottom oc-mx-m oc-mb-m"
+        >
+          <div class="oc-flex oc-flex-wrap">
+            <div class="oc-mr-m oc-flex oc-flex-middle">
+              <oc-icon name="filter-2" class="oc-mr-xs" />
+              <span v-text="$gettext('Filter:')" />
+            </div>
+            <item-filter
+              :allow-multiple="false"
+              :filter-label="$gettext('Space')"
+              :filterable-attributes="['name']"
+              :items="spacesOptions"
+              :option-filter-label="$gettext('Filter space')"
+              :show-option-filter="true"
+              id-attribute="id"
+              class="space-filter oc-ml-s"
+              display-name-attribute="name"
+              filter-name="space"
+            >
+              <template #item="{ item }">
+                <span class="oc-ml-s" v-text="item.name" />
+              </template>
+            </item-filter>
+          </div>
+        </div>
+        <not-found-message v-if="isSpaceRefused" class="files-not-found" />
         <no-content-message
-          v-if="isEmpty"
+          v-else-if="isEmpty"
           id="files-shared-via-link-empty"
           class="files-empty"
           icon="link"
         >
           <template #message>
-            <span v-translate>You have not shared any resource via link.</span>
+            <span v-if="isSpaceSelected" v-text="$gettext('This space has no public shares.')" />
+            <span v-else v-translate> You have not shared any resource via link.</span>
           </template>
         </no-content-message>
         <resource-table
@@ -62,17 +90,17 @@ import {
   useResourcesStore
 } from '@ownclouders/web-pkg'
 import { AppLoadingSpinner } from '@ownclouders/web-pkg'
-import { NoContentMessage } from '@ownclouders/web-pkg'
+import { NoContentMessage, NotFoundMessage } from '@ownclouders/web-pkg'
 import { AppBar } from '@ownclouders/web-pkg'
+import { ItemFilter } from '@ownclouders/web-pkg'
 import ListInfo from '../../components/FilesList/ListInfo.vue'
 import { ContextActions } from '@ownclouders/web-pkg'
 import FilesViewWrapper from '../../components/FilesViewWrapper.vue'
 import { ResourceTable } from '@ownclouders/web-pkg'
 import { Pagination } from '@ownclouders/web-pkg'
 
-import { useResourcesViewDefaults } from '../../composables'
+import { useResourcesViewDefaults, useSharesSpaceFilter } from '../../composables'
 import { defineComponent, unref } from 'vue'
-import { Resource } from '@ownclouders/web-client'
 import { useGetMatchingSpace } from '@ownclouders/web-pkg'
 import SharesNavigation from '../../../src/components/AppBar/SharesNavigation.vue'
 import { storeToRefs } from 'pinia'
@@ -86,10 +114,12 @@ export default defineComponent({
     ResourceTable,
     AppLoadingSpinner,
     NoContentMessage,
+    NotFoundMessage,
     ListInfo,
     Pagination,
     ContextActions,
-    FileSideBar
+    FileSideBar,
+    ItemFilter
   },
 
   setup() {
@@ -100,9 +130,19 @@ export default defineComponent({
     const resourcesStore = useResourcesStore()
     const { totalResourcesCount } = storeToRefs(resourcesStore)
 
+    const resourcesViewDefaults = useResourcesViewDefaults<OutgoingShareResource, any, any[]>()
     const { loadResourcesTask, selectedResourcesIds, paginatedResources, viewMode } =
-      useResourcesViewDefaults<OutgoingShareResource, any, any[]>()
+      resourcesViewDefaults
     const { loadPreview } = useLoadPreview(viewMode)
+
+    const {
+      spacesOptions,
+      isSpaceSelected,
+      isSpaceRefused,
+      initialSpaceId,
+      loadShares,
+      reloadShares
+    } = useSharesSpaceFilter({ loadResourcesTask })
 
     resourcesStore.$onAction((action) => {
       if (action.name !== 'updateResourceField') {
@@ -117,7 +157,7 @@ export default defineComponent({
       })
       if (!match) return
 
-      loadResourcesTask.perform()
+      reloadShares()
 
       const matchedNewResource = unref(paginatedResources).find((r) => r.fileId === match.fileId)
       if (!matchedNewResource) return
@@ -127,11 +167,16 @@ export default defineComponent({
 
     return {
       ...useFileActions(),
-      ...useResourcesViewDefaults<Resource, any, any[]>(),
+      ...resourcesViewDefaults,
       configOptions,
       getMatchingSpace,
       totalResourcesCount,
-      loadPreview
+      loadPreview,
+      spacesOptions,
+      isSpaceSelected,
+      isSpaceRefused,
+      initialSpaceId,
+      loadShares
     }
   },
 
@@ -146,7 +191,7 @@ export default defineComponent({
   },
 
   async created() {
-    await this.loadResourcesTask.perform()
+    await this.loadShares(this.initialSpaceId)
     this.scrollToResourceFromRoute(this.paginatedResources, 'files-app-bar')
   }
 })

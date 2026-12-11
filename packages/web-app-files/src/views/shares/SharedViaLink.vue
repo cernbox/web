@@ -43,8 +43,7 @@
           icon="link"
         >
           <template #message>
-            <span v-if="isSpaceSelected" v-text="$gettext('This space has no public shares.')" />
-            <span v-else v-translate> You have not shared any resource via link.</span>
+            <span v-text="$gettext('This space has no resources shared via link')" />
           </template>
         </no-content-message>
         <resource-table
@@ -136,14 +135,8 @@ export default defineComponent({
       resourcesViewDefaults
     const { loadPreview } = useLoadPreview(viewMode)
 
-    const {
-      spacesOptions,
-      isSpaceSelected,
-      isSpaceRefused,
-      initialSpaceId,
-      loadShares,
-      reloadShares
-    } = useSharesSpaceFilter({ loadResourcesTask })
+    const { spacesOptions, isSpaceRefused, initialSpaceId, loadShares, reloadShares } =
+      useSharesSpaceFilter({ loadResourcesTask })
 
     resourcesStore.$onAction((action) => {
       if (action.name !== 'updateResourceField') {
@@ -174,7 +167,6 @@ export default defineComponent({
       totalResourcesCount,
       loadPreview,
       spacesOptions,
-      isSpaceSelected,
       isSpaceRefused,
       initialSpaceId,
       loadShares

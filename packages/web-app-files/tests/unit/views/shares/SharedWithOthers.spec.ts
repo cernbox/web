@@ -120,7 +120,7 @@ describe('SharedWithOthers view', () => {
       it('shows a message for the selected space when it has no shares', () => {
         const { wrapper } = getMountedWrapper({ query: { q_space: projectSpace.id } })
         expect(wrapper.find('.no-content-message').text()).toContain(
-          'There are no shares in this space'
+          'This space has no resources shared with other people'
         )
       })
       it('shows the not found message when the backend refuses the selected space', async () => {

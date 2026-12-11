@@ -101,7 +101,7 @@ describe('SharedViaLink view', () => {
     it('shows a message for the selected space when it has no public shares', () => {
       const { wrapper } = getMountedWrapper({ query: { q_space: projectSpace.id } })
       expect(wrapper.find('.no-content-message').text()).toContain(
-        'This space has no public shares.'
+        'This space has no resources shared via link'
       )
     })
     it('shows the not found message when the backend refuses the selected space', async () => {

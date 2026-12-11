@@ -60,8 +60,7 @@
           icon="reply"
         >
           <template #message>
-            <span v-if="isSpaceSelected" v-text="$gettext('There are no shares in this space')" />
-            <span v-else v-translate> You have not shared any resources with other people. </span>
+            <span v-text="$gettext('This space has no resources shared with other people')" />
           </template>
         </no-content-message>
         <resource-table
@@ -181,14 +180,8 @@ export default defineComponent({
         }
       })
     })
-    const {
-      spacesOptions,
-      isSpaceSelected,
-      isSpaceRefused,
-      initialSpaceId,
-      loadShares,
-      reloadShares
-    } = useSharesSpaceFilter({ loadResourcesTask })
+    const { spacesOptions, isSpaceRefused, initialSpaceId, loadShares, reloadShares } =
+      useSharesSpaceFilter({ loadResourcesTask })
 
     const selectedShareTypesQuery = useRouteQuery('q_shareType')
 
@@ -259,7 +252,6 @@ export default defineComponent({
       getMatchingSpace,
       loadPreview,
       spacesOptions,
-      isSpaceSelected,
       isSpaceRefused,
       initialSpaceId,
       loadShares,

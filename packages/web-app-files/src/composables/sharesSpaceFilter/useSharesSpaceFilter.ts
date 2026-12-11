@@ -26,7 +26,6 @@ export const useSharesSpaceFilter = ({ loadResourcesTask }: SharesSpaceFilterOpt
   })
 
   const selectedSpaceQuery = useRouteQuery('q_space')
-  const isSpaceSelected = computed(() => !!queryItemAsString(unref(selectedSpaceQuery)))
   const isSpaceRefused = ref(false)
 
   let loadedSpaceId: string
@@ -68,7 +67,6 @@ export const useSharesSpaceFilter = ({ loadResourcesTask }: SharesSpaceFilterOpt
 
   return {
     spacesOptions,
-    isSpaceSelected,
     isSpaceRefused,
     initialSpaceId,
     loadShares,

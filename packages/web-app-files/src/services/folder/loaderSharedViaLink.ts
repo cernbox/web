@@ -2,7 +2,7 @@ import { FolderLoader, FolderLoaderTask, TaskContext } from '../folder'
 import { Router } from 'vue-router'
 import { useTask } from 'vue-concurrency'
 import { isLocationSharesActive } from '@ownclouders/web-pkg'
-import { buildOutgoingShareResource, call } from '@ownclouders/web-client'
+import { UiError, buildOutgoingShareResource, call } from '@ownclouders/web-client'
 
 export class FolderLoaderSharedViaLink implements FolderLoader {
   public isEnabled(): boolean {
@@ -17,7 +17,7 @@ export class FolderLoaderSharedViaLink implements FolderLoader {
     const { userStore, spacesStore, clientService, configStore, resourcesStore } = context
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    return useTask(function* (signal1, signal2) {
+    return useTask(function* (signal1, signal2, spaceId?: string) {
       resourcesStore.clearResourceList()
       resourcesStore.setAncestorMetaData({})
 
@@ -28,8 +28,24 @@ export class FolderLoaderSharedViaLink implements FolderLoader {
         })
       }
 
+      yield spacesStore.loadSpacesByType('project', {
+        graphClient: clientService.graphAuthenticated,
+        signal: signal1
+      })
+
       const value = yield* call(
-        clientService.graphAuthenticated.driveItems.listSharedByMe({ signal: signal1 })
+        clientService.graphAuthenticated.driveItems
+          .listSharedByMe({
+            signal: signal1,
+            ...(spaceId && { params: { spaceId } })
+          })
+          .catch((e) => {
+            const status = e.response?.status
+            if (spaceId && (status === 403 || status === 404)) {
+              throw new UiError()
+            }
+            throw e
+          })
       )
 
       const resources = value

@@ -22,7 +22,7 @@ export const DrivesFactory = ({ axiosClient, config }: GraphFactoryOptions): Gra
 
   return {
     async getDrive(id, graphRoles, requestOptions) {
-      const { data: drive } = await drivesApiFactory.getDriveBeta(id, requestOptions)
+      const { data: drive } = await drivesApiFactory.getDrive(id, requestOptions)
       return buildSpace({ ...drive, serverUrl: getServerUrlFromDrive(drive) }, graphRoles)
     },
 
@@ -32,7 +32,7 @@ export const DrivesFactory = ({ axiosClient, config }: GraphFactoryOptions): Gra
     },
 
     async updateDrive(id, data, graphRoles, requestOptions) {
-      const { data: drive } = await drivesApiFactory.updateDriveBeta(id, data, requestOptions)
+      const { data: drive } = await drivesApiFactory.updateDrive(id, data, requestOptions)
       return buildSpace({ ...drive, serverUrl: getServerUrlFromDrive(drive) }, graphRoles)
     },
 

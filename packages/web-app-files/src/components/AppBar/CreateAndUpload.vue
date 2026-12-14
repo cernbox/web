@@ -273,7 +273,11 @@ if (!uppyService.getPlugin('HandleUpload')) {
 
 let uploadCompletedSub: string
 
-const { actions: pasteFileActions, isCuttingAndPastingIntoSameFolder } = useFileActionsPaste()
+const {
+  actions: pasteFileActions,
+  crossesAuthBoundary,
+  isCuttingAndPastingIntoSameFolder
+} = useFileActionsPaste()
 const pasteFileAction = () => {
   return unref(pasteFileActions)[0].handler({ space: unref(space) })
 }
@@ -390,13 +394,23 @@ const uploadOrFileCreationBlocked = computed(() => {
   return !unref(canUpload)
 })
 
+const isPastingAcrossAuthBoundary = computed(() => crossesAuthBoundary(unref(space)))
+
 const isPasteHereButtonDisabled = computed(() => {
-  return unref(uploadOrFileCreationBlocked) || unref(isCuttingAndPastingIntoSameFolder)
+  return (
+    unref(uploadOrFileCreationBlocked) ||
+    unref(isPastingAcrossAuthBoundary) ||
+    unref(isCuttingAndPastingIntoSameFolder)
+  )
 })
 
 const pasteHereButtonTooltip = computed(() => {
   if (unref(uploadOrFileCreationBlocked)) {
     return $gettext('You have no permission to paste files here.')
+  }
+
+  if (unref(isPastingAcrossAuthBoundary)) {
+    return $gettext('You cannot paste between a public link and your own spaces.')
   }
 
   if (unref(isCuttingAndPastingIntoSameFolder)) {

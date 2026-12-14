@@ -269,6 +269,7 @@ export const useFileActionsPaste = () => {
   return {
     actions,
     handler,
+    crossesAuthBoundary,
     isCuttingAndPastingIntoSameFolder
   }
 }

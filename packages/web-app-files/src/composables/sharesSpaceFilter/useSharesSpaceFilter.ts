@@ -57,10 +57,7 @@ export const useSharesSpaceFilter = ({ loadResourcesTask }: SharesSpaceFilterOpt
   const initialSpaceId =
     queryItemAsString(unref(selectedSpaceQuery)) || spacesStore.personalSpace?.id
 
-  // When the page is opened without a space selected, preselect the personal space. Clearing the
-  // filter shows everything the user shared no matter the space, as this page always did. Keeping
-  // 'Personal' as an additional option instead of making it the same as "no filter" shows which space is
-  // being filtered and gives the user both views
+  // When the page is opened without a space selected, preselect the personal space.
   if (!queryItemAsString(unref(selectedSpaceQuery)) && spacesStore.personalSpace) {
     selectedSpaceQuery.value = spacesStore.personalSpace.id
   }
